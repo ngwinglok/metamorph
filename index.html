@@ -5,6 +5,12 @@
 <title>Metamorph</title>
 <meta name="claude:search" content="Metamorph is a personal 12-week transformation planner. It has Today, Week and 12-week views, tasks, learning plans, effort tracking in hours, weekly reviews, milestones, a countdown with a runway strip and a daily courage quote you can pin.">
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#14213d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
@@ -83,6 +89,9 @@ textarea{resize:vertical}
 .main.w{grid-template-columns:1fr 320px}}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.hero .runway i{display:none}}
 @media(prefers-reduced-motion:no-preference){.win{animation:pop .5s ease-out}@keyframes pop{from{transform:scale(.96);opacity:0}}.prog i{transition:width .4s}}
+.badge{font-size:11px;background:rgba(255,255,255,.16);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.setup{max-width:480px;margin:6vh auto}
+.setup ol{padding-left:18px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -110,7 +119,9 @@ function nextMon(){var t=today(),d=pd(t).getDay();return add(t,d===1?0:(8-d)%7||
 function fresh(){return{schemaVersion:1,settings:{startDate:nextMon(),lastDay:null,theme:"auto"},weeks:{},learningPlans:[],tasks:[],effortLog:[],milestones:[],dayNotes:{},quotes:{pinned:[],custom:[],dayOverride:{}}}}
 function load(){D=fresh();try{var r=localStorage.getItem(K);if(r){var o=JSON.parse(r);if(o&&o.tasks)D=Object.assign(fresh(),o)}}catch(e){}
  D.settings.startDate=monday(D.settings.startDate);theme();U.cur=tv()}
-function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+var LAST="";function snap(){var u=D.updatedAt;D.updatedAt=null;LAST=JSON.stringify(D);D.updatedAt=u}
+function save(){var u=D.updatedAt;D.updatedAt=null;var j=JSON.stringify(D);D.updatedAt=u;if(j===LAST)return;LAST=j;D.updatedAt=now();lsave();if(SY.conn){SY.dirty=true;persist();setSt("unsaved");clearTimeout(SY.timer);SY.timer=setTimeout(push,3000)}}
+function lsave(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
 function theme(){var r=document.documentElement,t=D.settings.theme;t==="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",t)}
 function S(){return D.settings.startDate}
 function lastD(){return D.settings.lastDay||add(S(),83)}
@@ -138,7 +149,7 @@ function hero(){var t=today(),e=lastD(),s=S(),h;
   b+='<b class="'+(ms?"m":"")+'" style="'+(dd===t?"background:var(--sun)":dd<t?"background:"+pc:"background:"+pc+";opacity:.35")+'"></b>'}
   rw+='<button class="rw'+(wIdx(U.cur)===w?" cur":"")+'" data-act="gow" data-w="'+w+'" aria-label="Week '+(w+1)+'"><i>W'+(w+1)+'</i><div>'+b+'</div></button>'}
  var q=dailyQ(tv()),pin=D.quotes.pinned.indexOf(q.id)>-1;
- return '<div class="hero"><div><h1><span>Metamorph: 12 weeks to a new chapter</span></h1>'+h+'</div><div class="quote"><p>'+esc(q.t)+'</p><span>'+(q.a?(q.a==="x"?"":"Attributed to "+esc(q.a)):"")+'<button class="qb" data-act="pin" data-id="'+q.id+'">'+(pin?"♥ Pinned":"♡ Pin")+'</button><button class="qb" data-act="shuf">Another</button></span></div><div class="runway">'+rw+'</div></div>';
+ return '<div class="hero"><div><h1><span>Metamorph: 12 weeks to a new chapter</span><span class="badge" id="sb">'+(SYL[SY.status]||"")+'</span></h1>'+h+'</div><div class="quote"><p>'+esc(q.t)+'</p><span>'+(q.a?(q.a==="x"?"":"Attributed to "+esc(q.a)):"")+'<button class="qb" data-act="pin" data-id="'+q.id+'">'+(pin?"♥ Pinned":"♡ Pin")+'</button><button class="qb" data-act="shuf">Another</button></span></div><div class="runway">'+rw+'</div></div>';
 }
 function nav(){var it=[["today","Today"],["week","Week"],["weeks","12 weeks"],["tasks","Tasks"],["plans","More"]],g=["plans","wall","settings"];
  return '<nav class="nav" aria-label="Main">'+it.map(function(x){var on=U.view===x[0]||(x[0]==="plans"&&g.indexOf(U.view)>-1);return '<button class="'+(on?"on":"")+'" data-act="nav" data-v="'+x[0]+'">'+x[1]+'</button>'}).join("")+'</nav>';
@@ -185,12 +196,12 @@ function settingsView(){var s=D.settings;
  return sub()+'<div class="card"><h3>Plan dates</h3><div class="two"><div class="field">Start (snaps to Monday)<input type="date" data-act="start" value="'+s.startDate+'"></div><div class="field">Last day (optional)<input type="date" data-act="last" value="'+(s.lastDay||"")+'"></div></div></div>'
  +'<div class="card"><h3>Theme</h3><div class="seg">'+["auto","light","dark"].map(function(x){return '<button class="'+(s.theme===x?"on":"")+'" data-act="theme" data-v="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</button>'}).join("")+'</div></div>'
  +'<div class="card"><h3>Milestones</h3>'+D.milestones.map(function(m){return '<div class="row"><span>'+esc(m.title)+", "+lab(m.date,{day:"numeric",month:"short"})+'</span><button class="log" data-act="delms" data-id="'+m.id+'">Remove</button></div>'}).join("")+'<div class="two" style="margin-top:8px"><div class="field"><input id="m-t" placeholder="Title"></div><div class="field"><input id="m-d" type="date" value="'+tv()+'"></div></div><button class="btn" data-act="addms">Add milestone</button></div>'
- +'<div class="card"><h3>Backup</h3><div class="mute" style="margin-bottom:8px">Data is saved in this browser only. Copy the backup text to keep it safe or move it to another device. Cloud sync is not part of this version.</div><button class="btn" data-act="bk">'+(U.bk?"Hide":"Show")+' backup text</button>'+(U.bk?'<div class="field" style="margin-top:8px"><textarea rows="5" readonly>'+esc(JSON.stringify(D))+'</textarea></div>':"")+'<div class="field" style="margin-top:10px">Restore from backup text<textarea id="imp" rows="3"></textarea></div><div class="err">'+U.err+'</div><button class="btn" data-act="imp">Restore</button> <button class="btn del" data-act="reset">Reset everything</button></div>'}
-function modalEl(){var m=U.modal;if(!m)return "";
+ +syncCard()+'<div class="card"><h3>Backup</h3><div class="mute" style="margin-bottom:8px">An extra safety copy of your data. Download it, or copy the text.</div><button class="btn" data-act="dl">Download backup</button> <button class="btn" data-act="bk">'+(U.bk?"Hide":"Show")+' backup text</button>'+(U.bk?'<div class="field" style="margin-top:8px"><textarea rows="5" readonly>'+esc(JSON.stringify(D))+'</textarea></div>':"")+'<div class="field" style="margin-top:10px">Restore from backup text<textarea id="imp" rows="3"></textarea></div><div class="err">'+U.err+'</div><button class="btn" data-act="imp">Restore</button> <button class="btn del" data-act="reset">Reset everything</button></div>'}
+function modalEl(){var m=U.modal;if(!m)return "";if(m.conflict)return conflictEl();
  if(m.reset)return '<div class="ov"><div class="modal"><h3>Reset everything?</h3><p class="mute">This deletes all tasks, notes and plans in this browser.</p><div class="mf"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="doreset">Reset</button></div></div></div>';
  var t=m.t;
  return '<div class="ov"><div class="modal"><h3 style="margin-bottom:10px">'+(m.isNew?"Add task":"Edit task")+'</h3><div class="field">Task<input id="f-title" value="'+esc(t.title)+'" placeholder="What will you do?"></div><div class="two"><div class="field">Date<input id="f-date" type="date" value="'+(t.date||"")+'"></div><div class="field">Start time<input id="f-time" type="time" value="'+esc(t.startTime||"")+'"></div></div><div class="two"><div class="field">Category<select id="f-cat">'+Object.keys(CATS).map(function(k){return "<option value='"+k+"'"+(t.categoryId===k?" selected":"")+">"+CATS[k][0]+"</option>"}).join("")+'</select></div><div class="field">Learning plan<select id="f-plan"><option value="">None</option>'+D.learningPlans.map(function(p){return "<option value='"+p.id+"'"+(t.planId===p.id?" selected":"")+">"+esc(p.name)+"</option>"}).join("")+'</select></div></div><div class="two"><div class="field">Estimate (minutes)<input id="f-est" type="number" min="0" step="15" value="'+(t.estMinutes||0)+'"></div><div class="field">Log minutes now<input id="f-log" type="number" min="0" step="15" value="0"></div></div><div class="field">Notes<textarea id="f-notes" rows="2">'+esc(t.notes||"")+'</textarea></div><div class="mf">'+(m.isNew?"":'<button class="btn del" data-act="del">Delete</button>')+'<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="save">Save task</button></div></div></div>'}
-function render(){var v=U.view,b=v==="today"?todayView():v==="week"?weekView():v==="weeks"?weeksView():v==="tasks"?tasksView():v==="plans"?plansView():v==="wall"?wallView():settingsView();
+function render(){if(!SY.conn&&!SY.localOK){$("app").innerHTML=setupView();return}var v=U.view,b=v==="today"?todayView():v==="week"?weekView():v==="weeks"?weeksView():v==="tasks"?tasksView():v==="plans"?plansView():v==="wall"?wallView():settingsView();
  $("app").innerHTML=hero()+nav()+b+(v==="settings"||v==="wall"||v==="plans"?"":'<button class="fab" data-act="new" data-d="'+(v==="week"?U.cur:tv())+'" aria-label="Add task">+</button>')+modalEl()}
 function newTask(d){return{id:uid(),title:"",date:d,startTime:"",categoryId:U.lastCat,planId:"",estMinutes:60,done:false,doneAt:null,notes:""}}
 function shift(n){D.tasks.forEach(function(t){if(t.date)t.date=add(t.date,n)});D.effortLog.forEach(function(e){e.date=add(e.date,n)});D.milestones.forEach(function(m){m.date=add(m.date,n)});
@@ -226,6 +237,15 @@ document.addEventListener("click",function(e){var el=e.target.closest("[data-act
  else if(a==="theme"){D.settings.theme=el.dataset.v;theme()}
  else if(a==="bk")U.bk=!U.bk;
  else if(a==="imp"){try{var o=JSON.parse($("imp").value);if(!o||!Array.isArray(o.tasks))throw 0;D=Object.assign(fresh(),o);theme();U.err="Restored.";U.cur=tv()}catch(er){U.err="That text isn’t a valid Metamorph backup."}}
+ else if(a==="test"){testConn();return}
+ else if(a==="localok"){SY.localOK=true;persist()}
+ else if(a==="sync"){pull();return}
+ else if(a==="disc"){SY.conn=null;SY.sha=null;SY.dirty=false;SY.localOK=false;SY.status="local";U.link="";try{localStorage.removeItem(CK)}catch(er){}persist()}
+ else if(a==="link"){var cc=SY.conn;U.link=location.origin+location.pathname+"#setup="+enc(JSON.stringify({v:1,repo:cc.repo,path:cc.path,branch:cc.branch,token:cc.token})).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");try{navigator.clipboard.writeText(U.link)}catch(er){}}
+ else if(a==="dl"){dl("metamorph-backup.json",D);return}
+ else if(a==="keepme"){SY.sha=U.conflict.sha;U.modal=null;SY.dirty=true;persist();push()}
+ else if(a==="usegh"){U.modal=null;useRemote(U.conflict.remote,U.conflict.sha);return}
+ else if(a==="dlboth"){dl("metamorph-this-device.json",D);dl("metamorph-github.json",U.conflict.remote);return}
  else if(a==="reset")U.modal={reset:true};
  else if(a==="doreset"){D=fresh();theme();U.modal=null;U.cur=tv()}
  save();render()});
@@ -241,10 +261,67 @@ document.addEventListener("input",function(e){var el=e.target,w=el.dataset.w,d;
  else if(el.dataset.n){d=tv();D.dayNotes[d]=D.dayNotes[d]||{};D.dayNotes[d][el.dataset.n]=el.value;save()}});
 document.addEventListener("keydown",function(e){
  if(e.key==="Enter"&&e.target.id==="qa"&&e.target.value.trim()){var t=newTask(tv());t.title=e.target.value.trim();D.tasks.push(t);save();render();$("qa").focus()}
- if(e.key==="Escape"&&U.modal){U.modal=null;render()}});
+ if(e.key==="Escape"&&U.modal&&!U.modal.conflict){U.modal=null;render()}});
 var mq=window.matchMedia("(min-width:900px)");U.wide=mq.matches;
 mq.addEventListener("change",function(x){U.wide=x.matches;render()});
-load();render();
+
+var CK="metamorph.conn",SK="metamorph.sync",SY={conn:null,sha:null,dirty:false,localOK:false,status:"local",busy:false,again:false,timer:null};
+var SYL={local:"Local only",saved:"Saved",saving:"Saving…",unsaved:"Unsaved changes",offline:"Offline",auth:"Token problem",checking:"Checking…",conflict:"Needs attention",error:"Save error"};
+function setSt(x){SY.status=x;var b=$("sb");if(b)b.textContent=SYL[x]}
+function persist(){try{localStorage.setItem(SK,JSON.stringify({sha:SY.sha,dirty:SY.dirty,localOK:SY.localOK}))}catch(e){}}
+function enc(s){var b=new TextEncoder().encode(s),r="";b.forEach(function(x){r+=String.fromCharCode(x)});return btoa(r)}
+function dec(s){var r=atob(s.replace(/\s/g,"")),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return new TextDecoder().decode(a)}
+function dl(n,o){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:"application/json"}));a.download=n;a.click()}
+function emptyLocal(){return !D.tasks.length&&!D.learningPlans.length&&!D.milestones.length&&!Object.keys(D.weeks).length}
+function ts(o){return o&&o.updatedAt?o.updatedAt.slice(0,16).replace("T"," ")+" UTC":"unknown"}
+function api(m,body){var c=SY.conn,h={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},p=body?JSON.stringify(body):undefined;if(p)h["Content-Type"]="application/json";
+ return fetch("https://api.github.com/repos/"+c.repo+"/contents/"+c.path.split("/").map(encodeURIComponent).join("/")+(m==="GET"?"?ref="+encodeURIComponent(c.branch):""),{method:m,headers:h,cache:"no-store",keepalive:!!p&&p.length<60000&&document.visibilityState==="hidden",body:p})}
+function useRemote(rm,sha){D=Object.assign(fresh(),rm);D.settings.startDate=monday(D.settings.startDate);SY.sha=sha;SY.dirty=false;snap();lsave();persist();theme();U.cur=tv();setSt("saved");render()}
+async function pull(){if(!SY.conn)return;setSt("checking");
+ try{var r=await api("GET");
+  if(r.status===404){SY.sha=null;await push();return}
+  if(r.status===401||r.status===403){setSt("auth");return}
+  if(!r.ok){setSt("offline");return}
+  var j=await r.json(),rm;try{rm=JSON.parse(dec(j.content))}catch(e){rm={}}
+  if(j.sha===SY.sha){if(SY.dirty)await push();else setSt("saved");return}
+  if(!Array.isArray(rm.tasks)){SY.sha=j.sha;await push();return}
+  var both=SY.sha?SY.dirty:!emptyLocal();
+  if(!both){useRemote(rm,j.sha);return}
+  U.conflict={remote:rm,sha:j.sha};U.modal={conflict:true};setSt("conflict");render()
+ }catch(e){setSt("offline")}}
+async function push(){if(!SY.conn)return;if(SY.busy){SY.again=true;return}SY.busy=true;setSt("saving");clearTimeout(SY.timer);
+ try{var b={message:"Update "+now().slice(0,19)+"Z",content:enc(JSON.stringify(D,null,1)),branch:SY.conn.branch};if(SY.sha)b.sha=SY.sha;
+  var r=await api("PUT",b);
+  if(r.status===409){SY.busy=false;await pull();return}
+  if(r.status===401||r.status===403)setSt("auth");
+  else if(!r.ok)setSt("error");
+  else{var j=await r.json();SY.sha=j.content.sha;SY.dirty=false;persist();setSt("saved")}
+ }catch(e){setSt("offline");if(SY.dirty)SY.timer=setTimeout(push,30000)}
+ SY.busy=false;if(SY.again){SY.again=false;if(SY.dirty)push()}}
+async function testConn(){var repo=$("s-repo").value.trim(),path=$("s-path").value.trim()||"transition-data.json",tok=$("s-tok").value.trim(),m=$("s-msg");
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){m.textContent="Enter the repository as owner/name and paste the token.";return}
+ m.textContent="Testing…";
+ try{var r=await fetch("https://api.github.com/repos/"+repo,{headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"}});
+  if(r.status===401||r.status===403){m.textContent="The token was rejected.";return}
+  if(!r.ok){m.textContent="Repository not found, or the token cannot see it.";return}
+  var j=await r.json();if(j.permissions&&!j.permissions.push){m.textContent="The token can read but not write. Set Contents to Read and write.";return}
+  SY.conn={repo:repo,path:path,branch:j.default_branch||"main",token:tok};SY.sha=null;SY.status="checking";localStorage.setItem(CK,JSON.stringify(SY.conn));persist();render();pull()
+ }catch(e){m.textContent="Could not reach GitHub. Check your connection."}}
+function setupView(){return '<div class="setup"><div class="card"><h2 class="title" style="margin:0 0 4px">Metamorph</h2><div class="mute" style="margin-bottom:12px">Connect your private data repository so your plan syncs across devices.</div><div class="field">Repository<input id="s-repo" placeholder="yourname/metamorph-data" autocapitalize="off" autocorrect="off" spellcheck="false"></div><div class="field">File path<input id="s-path" value="transition-data.json" autocapitalize="off"></div><div class="field">Token<input id="s-tok" type="password" autocomplete="off" placeholder="github_pat_..."></div><div class="err" id="s-msg"></div><button class="btn pri" data-act="test">Test connection</button> <button class="btn" data-act="localok">Try locally without syncing</button><details style="margin-top:14px" class="mute"><summary>How to create a token</summary><ol><li>On GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.</li><li>Repository access: Only select repositories, then pick your data repo.</li><li>Repository permissions: Contents, set to Read and write.</li><li>Generate, then copy the token. GitHub shows it once.</li></ol></details></div></div>'}
+function conflictEl(){var c=U.conflict;return '<div class="ov"><div class="modal"><h3>Two versions found</h3><p class="mute">This device has '+D.tasks.length+' tasks (last edit '+esc(ts(D))+'). GitHub has '+(c.remote.tasks||[]).length+' tasks (last edit '+esc(ts(c.remote))+'). Choose which to keep.</p><div style="display:grid;gap:8px"><button class="btn pri" data-act="keepme">Keep this device’s version</button><button class="btn" data-act="usegh">Use the GitHub version</button><button class="btn" data-act="dlboth">Download both files first</button></div></div></div>'}
+function syncCard(){var c=SY.conn;return '<div class="card"><h3>Sync</h3>'+(c?'<div class="row"><span>'+esc(c.repo)+'</span><span>'+SYL[SY.status]+'</span></div><div class="mute">File: '+esc(c.path)+'</div><div style="margin-top:8px"><button class="btn" data-act="sync">Sync now</button> <button class="btn" data-act="link">Copy setup link</button> <button class="btn del" data-act="disc">Disconnect this device</button></div><div class="mute" style="margin-top:8px">The setup link works like a password: anyone who has it can read and edit your planner. Send it only to yourself. Deleting the token on GitHub revokes every device at once.</div>'+(U.link?'<div class="field" style="margin-top:8px"><textarea rows="3" readonly>'+esc(U.link)+'</textarea></div>':""):'<div class="mute">This device is not connected. Data stays in this browser.</div><button class="btn" data-act="disc" style="margin-top:8px">Connect to GitHub</button>')+'</div>'}
+var hid=0;
+document.addEventListener("visibilitychange",function(){if(!SY.conn)return;if(document.visibilityState==="hidden"){hid=Date.now();if(SY.dirty){clearTimeout(SY.timer);push()}}else if(Date.now()-hid>6e4&&!U.modal)pull()});
+window.addEventListener("pagehide",function(){if(SY.conn&&SY.dirty)push()});
+window.addEventListener("beforeunload",function(e){if(SY.conn&&SY.dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("online",function(){if(SY.conn&&SY.dirty)push()});
+function boot(){var h=location.hash;
+ if(h.indexOf("#setup=")===0){try{var x=h.slice(7).replace(/-/g,"+").replace(/_/g,"/");while(x.length%4)x+="=";var o=JSON.parse(dec(x));if(o&&o.repo&&o.token){localStorage.setItem(CK,JSON.stringify({repo:o.repo,path:o.path||"transition-data.json",branch:o.branch||"main",token:o.token}));localStorage.removeItem(SK)}}catch(e){}history.replaceState(null,"",location.pathname+location.search)}
+ try{SY.conn=JSON.parse(localStorage.getItem(CK)||"null");var m=JSON.parse(localStorage.getItem(SK)||"{}");SY.sha=m.sha||null;SY.dirty=!!m.dirty;SY.localOK=!!m.localOK}catch(e){}
+ SY.status=SY.conn?"checking":"local";load();snap();render();
+ try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
+ if(SY.conn)pull()}
+boot();
 </script>
 </body>
 </html>
